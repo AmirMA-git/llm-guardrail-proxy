@@ -18,6 +18,12 @@ Enterprise engineering teams adopting external LLM APIs face a recurring data-go
 
 `llm-guardrail-proxy` acts as a lightweight, zero-dependency policy boundary—either imported directly as a Python library or deployed as a local HTTP microservice (`POST /v1/sanitize`)—scrubbing sensitive tokens and emitting structured compliance audit counts before outbound dispatch.
 
+## CLI Redaction Preview
+
+<p align="center">
+  <img src="docs/cli-preview.svg" alt="LLM Guardrail Proxy CLI Output" width="100%" />
+</p>
+
 ## Key Capabilities
 
 | Policy Control | Action | Detected Patterns |
