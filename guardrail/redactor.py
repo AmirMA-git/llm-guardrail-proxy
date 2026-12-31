@@ -28,9 +28,40 @@ REDACTION_PATTERNS: List[Tuple[str, Pattern[str], str]] = [
     ("GITHUB_TOKEN", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"), "[REDACTED_GH_TOKEN]"),
     ("JWT_TOKEN", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), "[REDACTED_JWT]"),
     ("EMAIL_ADDRESS", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[REDACTED_EMAIL]"),
-    ("CREDIT_CARD", re.compile(r"\b(?:\d[ -]*?){13,16}\b"), "[REDACTED_CARD]"),
     ("PRIVATE_IPV4", re.compile(r"\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b"), "[REDACTED_INTERNAL_IP]"),
 ]
+
+CANDIDATE_CARD_RE = re.compile(r"\b(?:\d[ -]*?){13,19}\b")
+
+
+def _luhn_valid(digits: str) -> bool:
+    if not digits.isdigit() or not (13 <= len(digits) <= 19):
+        return False
+    total = 0
+    rev = digits[::-1]
+    for i, ch in enumerate(rev):
+        n = int(ch)
+        if i % 2 == 1:
+            n *= 2
+            if n > 9:
+                n -= 9
+        total += n
+    return total % 10 == 0
+
+
+def _redact_credit_cards(text: str) -> Tuple[str, int]:
+    hits = 0
+
+    def repl(match: re.Match[str]) -> str:
+        nonlocal hits
+        raw = match.group(0)
+        digits = re.sub(r"[^0-9]", "", raw)
+        if _luhn_valid(digits):
+            hits += 1
+            return "[REDACTED_CARD]"
+        return raw
+
+    return CANDIDATE_CARD_RE.sub(repl, text), hits
 
 DEFAULT_DENY_TOPICS: List[Tuple[str, Pattern[str]]] = [
     ("PRIVATE_KEY_MATERIAL", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
@@ -60,6 +91,10 @@ def sanitize_prompt(text: str, max_chars: int = 32000) -> SanitizeResult:
         current, count = pattern.subn(placeholder, current)
         if count > 0:
             findings.append(RedactionFinding(category=category, placeholder=placeholder, count=count))
+
+    current, card_count = _redact_credit_cards(current)
+    if card_count > 0:
+        findings.append(RedactionFinding(category="CREDIT_CARD", placeholder="[REDACTED_CARD]", count=card_count))
 
     return SanitizeResult(sanitized_text=current, blocked=False, findings=findings)
 

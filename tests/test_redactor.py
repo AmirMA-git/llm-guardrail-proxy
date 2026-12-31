@@ -24,6 +24,11 @@ class TestGuardrailRedactor(unittest.TestCase):
         self.assertTrue(res.blocked)
         self.assertIn("PRIVATE_KEY_MATERIAL", res.block_reason)
 
+    def test_luhn_distinguishes_cards_from_order_ids(self) -> None:
+        res = sanitize_prompt("Order 1234567890123456 vs test card 4111-1111-1111-1111")
+        self.assertIn("1234567890123456", res.sanitized_text)
+        self.assertIn("[REDACTED_CARD]", res.sanitized_text)
+
 
 if __name__ == "__main__":
     unittest.main()
