@@ -8,15 +8,15 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-B66D77?style=flat-square" alt="MIT License" /></a>
 </p>
 
-**Zero-dependency defensive DLP gateway and Python SDK that redacts PII, internal IPs, API keys, and private key material before enterprise prompts leave your network to external LLM providers.**
+Stdlib-only outbound DLP gateway and Python SDK that redacts PII, internal IPs, API keys, and Luhn-valid payment cards, and blocks PEM private keys before prompts leave your network to external LLM APIs.
 
 ---
 
-## Overview & Motivation
+## Background
 
-Enterprise engineering teams adopting external LLM APIs face a recurring data-governance hazard: developers and automated agents inadvertently paste customer emails, internal RFC-1918 IP addresses, cloud access keys, JWTs, or private key blocks into prompt payloads.
+When engineering teams adopt external LLM APIs, sensitive strings inevitably end up pasted into prompts: customer emails, RFC-1918 host addresses, cloud access keys, JWTs, or PEM private key blocks.
 
-`llm-guardrail-proxy` acts as a lightweight, zero-dependency policy boundary—either imported directly as a Python library or deployed as a local HTTP microservice (`POST /v1/sanitize`)—scrubbing sensitive tokens and emitting structured compliance audit counts before outbound dispatch.
+`llm-guardrail-proxy` runs either as a direct Python import (`guardrail.redactor.sanitize_prompt`) or as a local HTTP endpoint (`POST /v1/sanitize`). It scrubs sensitive tokens inline, validates candidate card numbers with a Luhn check so order IDs and timestamps are left untouched, hard-blocks private key material (`HTTP 422` / exit code `2`), and returns redaction counts without logging raw secrets.
 
 ## CLI Redaction Preview
 
@@ -24,14 +24,14 @@ Enterprise engineering teams adopting external LLM APIs face a recurring data-go
   <img src="docs/cli-preview.svg" alt="LLM Guardrail Proxy CLI Output" width="100%" />
 </p>
 
-## Key Capabilities
+## Policy Rules
 
-| Policy Control | Action | Detected Patterns |
+| Rule Category | Action | Scope |
 | :--- | :--- | :--- |
-| **Credential Scrubbing** | Redact inline | OpenAI API keys (`sk-...`), AWS access keys (`AKIA...`), GitHub tokens (`ghp_/gho_...`), JWTs |
-| **PII & Network Hygiene** | Redact inline | Email addresses, payment card numbers, private RFC-1918 IPv4 addresses |
-| **Hard Block Rules** | HTTP `422` / Exit `2` | PEM private key headers (`RSA`/`EC`/`OPENSSH`) and oversized prompt ceilings |
-| **Audit Telemetry** | JSON response | Category-level redaction counts without logging raw secret values |
+| Credentials | Redact inline | OpenAI API keys (`sk-...`), AWS access keys (`AKIA...`), GitHub tokens (`ghp_/gho_...`), JWTs |
+| PII & Internal IPs | Redact inline | Email addresses, Luhn-validated payment card numbers, private RFC-1918 IPv4 addresses |
+| Hard Blocks | HTTP `422` / Exit `2` | PEM private key headers (`RSA`/`EC`/`OPENSSH`) and prompts exceeding `max_chars` |
+| Audit Output | JSON counts | Per-category redaction summary with no raw secret echo |
 
 ## Quick Start
 
@@ -42,11 +42,11 @@ cd llm-guardrail-proxy
 # Run unit tests
 python3 -m unittest discover -s tests -v
 
-# Start local sanitization gateway on 127.0.0.1:8090
+# Start local HTTP sanitization gateway on 127.0.0.1:8090
 python3 guardrail_cli.py serve --port 8090
 ```
 
-### Example API Request
+Example request:
 
 ```bash
 curl -s -X POST http://127.0.0.1:8090/v1/sanitize \
@@ -56,4 +56,4 @@ curl -s -X POST http://127.0.0.1:8090/v1/sanitize \
 
 ## License
 
-Released under the [MIT License](LICENSE). Maintained by [Amir M. Alimadadi](https://am-alimadadi.com).
+MIT License. See [LICENSE](LICENSE). Maintained by [Amir M. Alimadadi](https://am-alimadadi.com).
